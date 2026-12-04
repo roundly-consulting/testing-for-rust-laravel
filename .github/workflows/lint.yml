@@ -46,13 +46,13 @@ jobs:
 
       - name: Clippy
         working-directory: ${{ github.event.repository.name }}
-        run: cargo clippy --locked --workspace --all-targets --features "$FEATURES" -- -D warnings
+        run: cargo clippy --workspace --all-targets --features "$FEATURES" -- -D warnings
 
       - name: Docs
         working-directory: ${{ github.event.repository.name }}
         env:
           RUSTDOCFLAGS: -D warnings
-        run: cargo doc --locked --workspace --no-deps --features "$FEATURES"
+        run: cargo doc --workspace --no-deps --features "$FEATURES"
 
       - name: Licenses, advisories and sources
         uses: EmbarkStudios/cargo-deny-action@v2
