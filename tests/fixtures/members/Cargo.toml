@@ -1,0 +1,43 @@
+[workspace]
+members = [".", "macros"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+license = "MIT"
+authors = ["Andrej Mihaliak <andrej@mihaliak.com>"]
+repository = "https://github.com/roundly-consulting/members-for-rust-laravel"
+
+[package]
+name = "members-for-rust-laravel"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish = false
+description = "A workspace whose macros member breaks the policy."
+homepage = "https://roundly-consulting.com/open-source/docs/members-for-rust-laravel"
+documentation = "https://docs.rs/members-for-rust-laravel"
+readme = "README.md"
+keywords = ["laravel"]
+categories = ["web-programming"]
+
+[dependencies]
+laravel-rust = { version = "0.2", default-features = false }
+
+[lints]
+workspace = true
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+print_stdout = "deny"
+print_stderr = "deny"

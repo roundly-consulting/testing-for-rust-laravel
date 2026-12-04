@@ -46,21 +46,22 @@ use testing_for_rust_laravel::{api, app, deps, goldens, json, lang, manifest};
 const DIR: &str = env!("CARGO_MANIFEST_DIR");
 
 fn create() -> Application {
-    app::configure(DIR, CommentsServiceProvider).refresh_database().create()
+    app::configure(DIR, CommentsServiceProvider).create()
 }
 
 #[laravel::test(app = create)]
 async fn comments_render_without_type_names(app: Application) {
-    let response = app.get("/comments/1").await.assert_ok();
+    let response = app.get("/comments/1").await;
+    response.assert_ok();
     json::assert_no_class_names(&response.json());
 }
 
 #[test]
 fn the_package_follows_the_rules() {
-    deps::assert_runtime_deps_allowed(DIR, &[]);       // laravel-rust's tree + our crates only
-    manifest::assert_manifest_conforms(DIR);           // lints and crates.io metadata
-    lang::assert_locales_match(DIR, &["en", "sk"]);    // same keys and placeholders
-    api::assert_manager_reaches_every_action(DIR, 4);  // pinned count
+    deps::assert_runtime_deps_allowed(DIR, &[]); // laravel-rust's tree + our crates only
+    manifest::assert_manifest_conforms(DIR); // lints and crates.io metadata
+    lang::assert_locales_match(DIR, &["en", "sk"]); // same keys and placeholders
+    api::assert_manager_reaches_every_action(DIR, 4); // pinned count
 }
 
 #[test]

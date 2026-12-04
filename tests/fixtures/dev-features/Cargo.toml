@@ -1,0 +1,14 @@
+[package]
+name = "dev-features"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# `arbitrary` is not in laravel-rust's tree. The dev-dependency turns on smallvec's `arbitrary`
+# feature, which puts it under laravel-rust in the dev build's resolve: that must not allow it.
+[dependencies]
+laravel-rust = { version = "0.2", default-features = false }
+arbitrary = "1"
+
+[dev-dependencies]
+smallvec = { version = "1", features = ["arbitrary"] }

@@ -18,8 +18,12 @@ include = ["src/**", "Cargo.toml", "README.md", "LICENSE.md", "CHANGELOG.md"]
 # runtime weight. Everything below is test machinery or already in laravel-rust's own tree.
 [dependencies]
 laravel-rust = { version = "0.2", default-features = false }
-serde_json = "1"
+proc-macro2 = { version = "1", default-features = false }
 regex = "1"
+serde_json = "1"
+# Not in laravel-rust's tree: a TOML parser for the manifest rules. Allowed because this crate is
+# dev-only (the carve-out), and named in `tests/assertions.rs`'s policy test.
+toml = { version = "1", default-features = false, features = ["std", "parse", "serde"] }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

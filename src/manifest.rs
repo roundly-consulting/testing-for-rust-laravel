@@ -3,10 +3,19 @@
 //! The lints stand in for the PHP twin's architecture tests: no `unsafe`, no `dbg!`, `todo!`,
 //! `unimplemented!` or printing to stdout/stderr, documented public items, and the metadata
 //! crates.io and our website need.
+//!
+//! The manifest is parsed as TOML, so a trailing comment or the table form of a lint
+//! (`dbg_macro = { level = "deny", priority = 1 }`) is read like the short form. A member that
+//! inherits its lints or package keys (`[lints] workspace = true`, `version.workspace = true`)
+//! is checked against its workspace root's `[workspace.lints]` and `[workspace.package]`.
+//! Checking a workspace root checks every member listed in `[workspace] members` too.
 
-use std::path::Path;
+use std::cell::OnceCell;
+use std::path::{Path, PathBuf};
 
-/// Lint settings a package's `Cargo.toml` must contain, as `(table, line)`.
+use toml::{Table, Value};
+
+/// Lint settings a package's `Cargo.toml` must contain, as `(table, lint = "level")`.
 pub const REQUIRED_LINTS: &[(&str, &str)] = &[
     ("lints.rust", "unsafe_code = \"forbid\""),
     ("lints.rust", "missing_docs = \"warn\""),
@@ -33,57 +42,46 @@ pub const REQUIRED_PACKAGE_KEYS: &[&str] = &[
     "categories",
 ];
 
-/// What a manifest is missing.
+/// What the manifest at `manifest_dir` is missing. For a workspace root, each member's problems
+/// follow, prefixed with the member's folder (`macros: [package] is missing ...`).
+///
+/// # Panics
+///
+/// Panics when a manifest can't be read or isn't valid TOML.
 pub fn problems(manifest_dir: &str) -> Vec<String> {
-    let path = Path::new(manifest_dir).join("Cargo.toml");
-    let manifest =
-        std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("can't read {}: {error}", path.display()));
+    let dir = Path::new(manifest_dir);
+    let manifest = read(dir);
+    let mut problems = package_problems(dir, &manifest);
 
-    let mut problems = Vec::new();
-
-    let inherits_lints = table_lines(&manifest, "lints")
-        .iter()
-        .any(|line| normalise(line) == "workspace=true");
-
-    for (table, line) in REQUIRED_LINTS {
-        let table = if inherits_lints {
-            format!("workspace.{table}")
-        } else {
-            (*table).to_owned()
-        };
-        if !table_lines(&manifest, &table)
-            .iter()
-            .any(|candidate| normalise(candidate) == normalise(line))
-        {
-            problems.push(format!("[{table}] is missing `{line}`"));
-        }
-    }
-
-    let package = table_lines(&manifest, "package");
-    for key in REQUIRED_PACKAGE_KEYS {
-        if !package.iter().any(|line| {
-            line.split('=').next().is_some_and(|name| {
-                let name = name.trim();
-                name == *key || name == format!("{key}.workspace")
-            })
-        }) {
-            problems.push(format!("[package] is missing `{key}`"));
-        }
-    }
-
-    if let Some(name) = package.iter().find_map(|line| value_of(line, "name"))
-        && let Some(homepage) = package.iter().find_map(|line| value_of(line, "homepage"))
-    {
-        let expected = format!("https://roundly-consulting.com/open-source/docs/{name}");
-        if homepage != expected {
-            problems.push(format!("[package] homepage should be `{expected}`"));
+    let members = manifest
+        .get("workspace")
+        .and_then(|workspace| workspace.get("members"))
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str);
+    for member in members {
+        for member_dir in expand_member(dir, member) {
+            if same_dir(&member_dir, dir) {
+                continue;
+            }
+            let label = member_dir
+                .strip_prefix(dir)
+                .map_or_else(|_| member_dir.display().to_string(), |path| path.display().to_string());
+            let member_manifest = read(&member_dir);
+            problems.extend(
+                package_problems(&member_dir, &member_manifest)
+                    .into_iter()
+                    .map(|problem| format!("{label}: {problem}")),
+            );
         }
     }
 
     problems
 }
 
-/// Asserts that the manifest keeps the required lints and package metadata.
+/// Asserts that the manifest (and every workspace member's) keeps the required lints and
+/// package metadata.
 #[track_caller]
 pub fn assert_manifest_conforms(manifest_dir: &str) {
     let problems = problems(manifest_dir);
@@ -94,23 +92,122 @@ pub fn assert_manifest_conforms(manifest_dir: &str) {
     );
 }
 
-fn table_lines<'a>(manifest: &'a str, table: &str) -> Vec<&'a str> {
-    let header = format!("[{table}]");
-    manifest
-        .lines()
-        .skip_while(|line| line.trim() != header)
-        .skip(1)
-        .take_while(|line| !line.trim_start().starts_with('['))
-        .map(str::trim)
-        .filter(|line| !line.is_empty() && !line.starts_with('#'))
-        .collect()
+/// The problems of one package manifest (a virtual workspace manifest has none).
+fn package_problems(dir: &Path, manifest: &Table) -> Vec<String> {
+    let Some(package) = manifest.get("package").and_then(Value::as_table) else {
+        return Vec::new();
+    };
+
+    let root = OnceCell::new();
+    let workspace = || root.get_or_init(|| workspace_root(dir));
+    let mut problems = Vec::new();
+
+    let inherits_lints = manifest
+        .get("lints")
+        .and_then(|lints| lints.get("workspace"))
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let lints_root = if inherits_lints { workspace() } else { manifest };
+
+    for (table, line) in REQUIRED_LINTS {
+        let path = if inherits_lints {
+            format!("workspace.{table}")
+        } else {
+            (*table).to_owned()
+        };
+        let (lint, level) = line.split_once(" = ").unwrap_or((line, ""));
+        let level = level.trim_matches('"');
+        let found = lookup(lints_root, &format!("{path}.{lint}"));
+        if lint_level(found) != Some(level) {
+            problems.push(format!("[{path}] is missing `{line}`"));
+        }
+    }
+
+    for key in REQUIRED_PACKAGE_KEYS {
+        if package_value(package, key, &workspace).is_none() {
+            problems.push(format!("[package] is missing `{key}`"));
+        }
+    }
+
+    if let Some(name) = package.get("name").and_then(Value::as_str)
+        && let Some(homepage) = package_value(package, "homepage", &workspace)
+    {
+        // A `-macros` companion is documented on its main crate's page.
+        let crate_name = name.strip_suffix("-macros").unwrap_or(name);
+        let expected = format!("https://roundly-consulting.com/open-source/docs/{crate_name}");
+        if homepage.as_str() != Some(expected.as_str()) {
+            problems.push(format!("[package] homepage should be `{expected}`"));
+        }
+    }
+
+    problems
 }
 
-fn value_of(line: &str, key: &str) -> Option<String> {
-    let (name, value) = line.split_once('=')?;
-    (name.trim() == key).then(|| value.trim().trim_matches('"').to_owned())
+/// A `[package]` key's value, following `key.workspace = true` to `[workspace.package]`.
+fn package_value<'a>(package: &'a Table, key: &str, workspace: &impl Fn() -> &'a Table) -> Option<&'a Value> {
+    let value = package.get(key)?;
+    let inherited = value.get("workspace").and_then(Value::as_bool).unwrap_or(false);
+    if inherited {
+        lookup(workspace(), &format!("workspace.package.{key}"))
+    } else {
+        Some(value)
+    }
 }
 
-fn normalise(line: &str) -> String {
-    line.chars().filter(|c| !c.is_whitespace()).collect()
+/// A lint's level: `"deny"` or `{ level = "deny", priority = .. }`.
+fn lint_level(value: Option<&Value>) -> Option<&str> {
+    match value? {
+        Value::String(level) => Some(level),
+        Value::Table(table) => table.get("level").and_then(Value::as_str),
+        _ => None,
+    }
+}
+
+fn lookup<'a>(table: &'a Table, dotted: &str) -> Option<&'a Value> {
+    let mut parts = dotted.split('.');
+    let mut value = table.get(parts.next()?)?;
+    for part in parts {
+        value = value.get(part)?;
+    }
+    Some(value)
+}
+
+/// The manifest of the workspace `dir` belongs to: the nearest one up (`dir` included) with a
+/// `[workspace]` table, or an empty table when there's none.
+fn workspace_root(dir: &Path) -> Table {
+    dir.ancestors()
+        .filter(|ancestor| ancestor.join("Cargo.toml").is_file())
+        .map(read)
+        .find(|manifest| manifest.contains_key("workspace"))
+        .unwrap_or_default()
+}
+
+/// A `members` entry as folders: a plain path, or a path whose last segment is `*`.
+fn expand_member(root: &Path, member: &str) -> Vec<PathBuf> {
+    let Some(parent) = member.strip_suffix("/*") else {
+        return vec![root.join(member)];
+    };
+    let mut dirs: Vec<PathBuf> = std::fs::read_dir(root.join(parent))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.join("Cargo.toml").is_file())
+        .collect();
+    dirs.sort();
+    dirs
+}
+
+fn read(dir: &Path) -> Table {
+    let path = dir.join("Cargo.toml");
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("can't read {}: {error}", path.display()));
+    text.parse()
+        .unwrap_or_else(|error| panic!("{} isn't valid TOML: {error}", path.display()))
+}
+
+fn same_dir(a: &Path, b: &Path) -> bool {
+    match (a.canonicalize(), b.canonicalize()) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => a == b,
+    }
 }

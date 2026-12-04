@@ -1,0 +1,10 @@
+[package]
+name = "other-major"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# laravel-rust's tree holds rand 0.9 and 0.10, never 0.8.
+[dependencies]
+laravel-rust = { version = "0.2", default-features = false }
+rand = "0.8"

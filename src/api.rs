@@ -4,9 +4,14 @@
 //! Its manager (`src/manager.rs` or `src/manager/**`) is the one door host code uses, so every
 //! public action must be reachable through it. An action only the package itself uses is
 //! `pub(crate)` and isn't checked.
+//!
+//! The manager's source is read as Rust tokens: an action counts as reached when its name is
+//! code. A comment, a doc line, a string or a `use` line naming it doesn't count.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+use proc_macro2::{TokenStream, TokenTree};
 use regex::Regex;
 
 /// Public action struct names under `src/actions`, sorted.
@@ -27,7 +32,11 @@ pub fn actions(manifest_dir: &str) -> Vec<String> {
     names
 }
 
-/// Public actions the manager source never names.
+/// Public actions the manager's code never names (comments, strings and `use` lines aside).
+///
+/// # Panics
+///
+/// Panics when the manager's source isn't valid Rust tokens.
 pub fn unreached(manifest_dir: &str) -> Vec<String> {
     let src = Path::new(manifest_dir).join("src");
     let mut manager_files = rust_files(&src.join("manager"));
@@ -36,19 +45,47 @@ pub fn unreached(manifest_dir: &str) -> Vec<String> {
         manager_files.push(single);
     }
 
-    let manager: String = manager_files
-        .iter()
-        .filter_map(|path| std::fs::read_to_string(path).ok())
-        .collect::<Vec<_>>()
-        .join("\n");
+    let mut named = BTreeSet::new();
+    for path in &manager_files {
+        let Ok(source) = std::fs::read_to_string(path) else {
+            continue;
+        };
+        let tokens: TokenStream = source
+            .parse()
+            .unwrap_or_else(|error| panic!("{} isn't valid Rust: {error}", path.display()));
+        collect_identifiers(tokens, &mut named);
+    }
 
     actions(manifest_dir)
         .into_iter()
-        .filter(|name| {
-            let word = Regex::new(&format!(r"\b{name}\b")).expect("valid regex");
-            !word.is_match(&manager)
-        })
+        .filter(|name| !named.contains(name))
         .collect()
+}
+
+/// Every identifier in `tokens` outside `use` items. Comments are gone once the source is
+/// tokens, and doc comments and strings are literals, so neither names an action.
+fn collect_identifiers(tokens: TokenStream, named: &mut BTreeSet<String>) {
+    let mut tokens = tokens.into_iter().peekable();
+    while let Some(token) = tokens.next() {
+        match token {
+            // `use path::to::Item;`, but not the precise-capturing `use<'a>` in a signature.
+            TokenTree::Ident(ident)
+                if ident == "use"
+                    && !matches!(tokens.peek(), Some(TokenTree::Punct(punct)) if punct.as_char() == '<') =>
+            {
+                for token in tokens.by_ref() {
+                    if matches!(&token, TokenTree::Punct(punct) if punct.as_char() == ';') {
+                        break;
+                    }
+                }
+            }
+            TokenTree::Ident(ident) => {
+                named.insert(ident.to_string());
+            }
+            TokenTree::Group(group) => collect_identifiers(group.stream(), named),
+            TokenTree::Punct(_) | TokenTree::Literal(_) => {}
+        }
+    }
 }
 
 /// Asserts that the manager names every public action. `expected_actions` pins how many there

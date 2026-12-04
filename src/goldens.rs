@@ -1,8 +1,9 @@
 //! Golden fixtures shared with the PHP twin.
 //!
 //! The PHP package is the reference. Its `tests/Fixtures/contract/*.json` files are copied
-//! byte-identical into the Rust package's `tests/goldens/contract/` by `parity.sh`, and the
-//! Rust package proves it produces (and accepts) exactly the same payloads, tokens, seals and
+//! byte-identical into the Rust package's `tests/goldens/contract/` by
+//! `./parity.sh --rust --sync <pkg>` (`./parity.sh --rust <pkg>` checks they still match), and
+//! the Rust package proves it produces (and accepts) exactly the same payloads, tokens, seals and
 //! ciphertexts.
 //!
 //! Goldens are never regenerated from Rust: a mismatch means the Rust code is wrong, or the PHP
@@ -22,7 +23,7 @@ pub fn bytes(manifest_dir: &str, name: &str) -> Vec<u8> {
     let path = dir(manifest_dir).join(name);
     std::fs::read(&path).unwrap_or_else(|error| {
         panic!(
-            "golden {} can't be read ({error}). Copy it from the PHP twin with `./parity.sh --rust <pkg>`",
+            "golden {} can't be read ({error}). Copy it from the PHP twin with `./parity.sh --rust --sync <pkg>`",
             path.display()
         )
     })

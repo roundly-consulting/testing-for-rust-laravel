@@ -17,7 +17,9 @@ fn fixture(name: &str) -> String {
 
 #[test]
 fn this_crate_follows_the_dependency_policy() {
-    deps::assert_runtime_deps_allowed(DIR, &[]);
+    // `toml` parses manifests for `manifest`. Not in laravel-rust's tree, allowed because this
+    // crate is dev-only: no application ever compiles it (the dev-only carve-out).
+    deps::assert_runtime_deps_allowed(DIR, &["toml"]);
 }
 
 #[test]
@@ -87,7 +89,7 @@ fn matching_locales_pass_and_differences_are_named() {
         lang::placeholders("At 10:30, :Name and :count")
             .into_iter()
             .collect::<Vec<_>>(),
-        vec!["count", "name"]
+        vec!["Name", "count"]
     );
 }
 
@@ -128,7 +130,173 @@ fn a_golden_mismatch_fails() {
 }
 
 #[test]
-#[should_panic(expected = "parity.sh")]
-fn a_missing_golden_says_how_to_copy_it() {
+#[should_panic(expected = "./parity.sh --rust --sync <pkg>")]
+fn a21_a_missing_golden_names_the_sync_command() {
     goldens::bytes(&fixture("goldens"), "contract/missing.json");
+}
+
+#[test]
+fn b10_class_names_inside_text_keys_and_wrappers_leak() {
+    let payloads = [
+        json!({"message": "No query results for model [app::models::User] 5"}),
+        json!({"message": "No query results for model [App\\Models\\User]."}),
+        json!({"App\\Models\\User": {"id": 1}}),
+        json!({"app::models::User": [1, 2]}),
+        json!({"type": "&app::models::User"}),
+        json!({"type": "Option<app::models::User>"}),
+        json!({"type": "dyn app::contracts::Billable"}),
+        json!({"type": "(app::models::User, app::models::Team)"}),
+        json!({"type": "[app::models::User]"}),
+        json!({"meta": "{\"type\":\"App\\\\Models\\\\User\"}"}),
+        json!({"meta": "{\"type\":\"app::models::User\"}"}),
+        json!({"commentable_type": "\\App\\Models\\Post"}),
+    ];
+    for payload in payloads {
+        assert!(!json::leaks(&payload).is_empty(), "no leak found in {payload}");
+    }
+
+    let leaks = json::leaks(&json!({"app::models::User": 1}));
+    assert_eq!(
+        leaks,
+        vec![("/app::models::User".to_owned(), "app::models::User".to_owned())]
+    );
+}
+
+#[test]
+fn b10_translation_keys_and_plain_text_are_not_class_names() {
+    json::assert_no_class_names(&json!({
+        "key": "comments::messages",
+        "line": "comments::messages.posted",
+        "sel": "p::first_line",
+        "ipv6": "fe80::1",
+        "time": "At 10:30, :Name::count",
+        "path": "C:\\temp\\file",
+        "type": "user",
+        "commentable_type": "post",
+    }));
+}
+
+#[test]
+#[should_panic(expected = "nothing to check")]
+fn b10_an_empty_payload_fails() {
+    json::assert_no_class_names(&json!({}));
+}
+
+#[test]
+#[should_panic(expected = "nothing to check")]
+fn b10_a_payload_of_empty_containers_fails() {
+    json::assert_no_class_names(&json!({"data": [], "meta": {}}));
+}
+
+#[test]
+fn b10_a_null_value_inside_a_payload_counts() {
+    json::assert_no_class_names(&json!({"deleted_at": null}));
+    json::assert_no_class_names(&json!(5));
+}
+
+#[test]
+fn b11_dev_dependency_features_dont_widen_the_allowed_tree() {
+    let report = deps::check(&fixture("dev-features"), &[]);
+    assert_eq!(report.disallowed, vec!["arbitrary"]);
+}
+
+#[test]
+fn b12_a_crate_at_another_semver_version_is_not_in_the_tree() {
+    let report = deps::check(&fixture("other-major"), &[]);
+    assert_eq!(report.disallowed.len(), 1, "{:?}", report.disallowed);
+    assert!(report.disallowed[0].starts_with("rand@0.8."), "{:?}", report.disallowed);
+}
+
+#[test]
+fn b13_every_workspace_member_is_checked() {
+    let report = deps::check(&fixture("members"), &[]);
+    assert_eq!(report.disallowed, vec!["members-for-rust-laravel-macros: leftpad"]);
+
+    let report = deps::check(&fixture("members/macros"), &[]);
+    assert_eq!(report.disallowed, vec!["leftpad"]);
+}
+
+#[test]
+fn b13_own_crates_pass_only_as_siblings_or_from_crates_io() {
+    // A path dependency next to the workspace (an unpublished sibling) passes.
+    let report = deps::check(&fixture("bad-deps"), &["leftpad"]);
+    assert_eq!(report.disallowed, Vec::<String>::new());
+
+    // The suffix alone doesn't make a crate ours.
+    let report = deps::check(&fixture("nested/inner/app"), &[]);
+    assert_eq!(report.disallowed, vec!["far-for-rust-laravel"]);
+}
+
+#[test]
+fn b14_lang_values_must_be_non_empty_strings() {
+    let dir = Path::new(&fixture("lang-types")).join("resources/lang");
+    assert_eq!(
+        lang::problems(&dir, &["en", "sk"]),
+        vec![
+            "`sk` `messages.a` is not a string",
+            "`sk` `messages.b` is not a string",
+            "`sk` `messages.c` is not a string",
+            "`sk` `messages.d` is empty",
+        ]
+    );
+}
+
+#[test]
+fn b15_comments_strings_and_use_lines_dont_reach_an_action() {
+    assert_eq!(
+        api::unreached(&fixture("api-comments")),
+        vec!["ArchivePost", "PublishPost"]
+    );
+}
+
+#[test]
+fn b16_trailing_comments_and_table_form_lints_pass() {
+    assert_eq!(manifest::problems(&fixture("manifest-forms")), Vec::<String>::new());
+}
+
+#[test]
+fn b16_workspace_members_are_checked() {
+    assert_eq!(
+        manifest::problems(&fixture("members/macros")),
+        vec!["[package] is missing `keywords`"]
+    );
+    assert_eq!(
+        manifest::problems(&fixture("members")),
+        vec!["macros: [package] is missing `keywords`"]
+    );
+}
+
+#[test]
+fn a17_placeholders_match_the_php_regex() {
+    assert_ne!(lang::placeholders("Hello :name"), lang::placeholders("Ahoj :NAME"));
+    assert!(lang::placeholders("Id :_id").contains("_id"));
+    assert_eq!(
+        lang::placeholders("a::b :x1 :1x").into_iter().collect::<Vec<_>>(),
+        vec!["b", "x1"]
+    );
+}
+
+#[test]
+fn b14_lines_keep_every_key_and_the_reference_locale_is_checked_too() {
+    let dir = Path::new(&fixture("lang-types")).join("resources/lang");
+    let lines = lang::lines(&dir, "sk");
+    assert_eq!(lines.get("messages.a").map(String::as_str), Some("null"));
+    assert_eq!(lines.get("messages.e.f").map(String::as_str), Some("Vnorené"));
+
+    assert_eq!(
+        lang::problems(&dir, &["sk"]),
+        vec![
+            "`sk` `messages.a` is not a string",
+            "`sk` `messages.b` is not a string",
+            "`sk` `messages.c` is not a string",
+            "`sk` `messages.d` is empty",
+        ]
+    );
+    assert_eq!(lang::problems(&dir, &[]), Vec::<String>::new());
+}
+
+#[test]
+#[should_panic(expected = "the language files differ")]
+fn b14_a_bad_line_fails_the_assertion() {
+    lang::assert_locales_match(&fixture("lang-types"), &["en", "sk"]);
 }
