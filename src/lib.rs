@@ -12,6 +12,7 @@
 //! | [`lang`] | `en` and `sk` (and any other locales) hold the same keys and placeholders |
 //! | [`json`] | No class or type names over the wire |
 //! | [`api`] | The manager reaches every public action |
+//! | `schema` | The SQLite schema of a package's tables equals the PHP twin's (feature `schema`) |
 //!
 //! Each assertion panics with a message that says what's wrong and how to fix it, so a test
 //! is one line:
@@ -30,3 +31,5 @@ pub mod goldens;
 pub mod json;
 pub mod lang;
 pub mod manifest;
+#[cfg(feature = "schema")]
+pub mod schema;

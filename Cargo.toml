@@ -25,7 +25,12 @@ serde_json = "1"
 # dev-only (the carve-out), and named in `tests/assertions.rs`'s policy test.
 toml = { version = "1", default-features = false, features = ["std", "parse", "serde"] }
 
+[features]
+# The SQLite schema dump (`schema`), for database crates.
+schema = ["laravel-rust/database-sqlite"]
+
 [dev-dependencies]
+laravel-rust = { version = "0.2", default-features = false, features = ["database-sqlite"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 
 [lints.rust]
