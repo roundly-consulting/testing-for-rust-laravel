@@ -64,3 +64,21 @@ async fn it_matches_the_golden(_app: Application) -> laravel::Result<()> {
 async fn it_reports_drift(_app: Application) {
     let _ = schema::assert_matches_golden(FIXTURE, "drift.sqlite.json", &["widgets"]).await;
 }
+
+#[tokio::test]
+async fn outside_an_application_the_dump_is_an_error_not_a_panic() {
+    let error = schema::dump(&["widgets"])
+        .await
+        .err()
+        .unwrap_or_else(|| panic!("dumped"));
+    assert!(
+        error.to_string().contains("needs a running Laravel Rust application"),
+        "{error}"
+    );
+
+    let error = schema::assert_matches_golden(FIXTURE, "schema.sqlite.json", &["widgets"])
+        .await
+        .err()
+        .unwrap_or_else(|| panic!("compared"));
+    assert!(error.to_string().contains("schema::dump"), "{error}");
+}

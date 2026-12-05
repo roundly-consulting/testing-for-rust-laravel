@@ -8,8 +8,14 @@ All notable changes to `testing-for-rust-laravel` are documented in this file. T
 
 ### Added
 
+- CI runs the doctests (`cargo test --doc`), which `llvm-cov` skips.
 - `schema` (feature `schema`): dumps a package's SQLite tables (columns, indexes, foreign keys) in the
   shape the PHP twin's contract fixture uses and asserts it against `schema.sqlite.json`.
+
+### Fixed
+
+- `schema::dump` and `schema::assert_matches_golden` return an error outside a running application
+  instead of panicking.
 
 ## 0.1.0 - Unreleased
 

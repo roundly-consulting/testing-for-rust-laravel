@@ -30,8 +30,14 @@ use crate::goldens;
 ///
 /// # Errors
 ///
-/// Returns an error when there is no default connection or an inspection query fails.
+/// Returns an error outside a running application (never a panic), when there is no default
+/// connection, or when an inspection query fails.
 pub async fn dump(tables: &[&str]) -> laravel::Result<Value> {
+    if laravel::context::Context::current().is_none() {
+        return Err(laravel::Error::msg(
+            "`testing_for_rust_laravel::schema::dump` needs a running Laravel Rust application: call it from a `#[laravel::test(app = ..)]` test.",
+        ));
+    }
     let connection = db::default_connection()?;
     let mut dump = Map::new();
 
@@ -76,7 +82,7 @@ pub async fn dump(tables: &[&str]) -> laravel::Result<Value> {
 ///
 /// # Errors
 ///
-/// Returns an error when the schema can't be inspected.
+/// Returns an error when the schema can't be inspected, as outside a running application.
 ///
 /// # Panics
 ///
