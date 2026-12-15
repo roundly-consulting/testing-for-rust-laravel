@@ -329,3 +329,16 @@ fn cr7_an_own_crate_must_sit_right_next_to_the_workspace() {
     let report = deps::check(&fixture("deep"), &[]);
     assert_eq!(report.disallowed, vec!["deep-for-rust-laravel"]);
 }
+
+#[test]
+fn cr8_a_path_glued_to_a_colon_leaks() {
+    for payload in [
+        json!({"error": "unknown morph type:app::models::User"}),
+        json!({"type": "::app::models::User"}),
+        json!({"error": "type: ::app::models::User"}),
+    ] {
+        assert!(!json::leaks(&payload).is_empty(), "no leak found in {payload}");
+    }
+    // A segment of a longer path that starts with a capital isn't a path of its own.
+    assert_eq!(json::leaks(&json!({"x": "Vec::new::Thing"})), Vec::new());
+}

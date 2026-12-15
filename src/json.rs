@@ -22,10 +22,10 @@ use std::sync::LazyLock;
 use regex::Regex;
 use serde_json::Value;
 
-/// Lower-case modules ending in a capitalised type name, not preceded by an identifier or `:`.
-static RUST_PATH: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?:^|[^A-Za-z0-9_:])((?:[a-z_][a-z0-9_]*::)+[A-Z][A-Za-z0-9_]*)").expect("valid regex")
-});
+/// Lower-case modules ending in a capitalised type name, optionally with a leading `::`. Where
+/// it may start is decided in [`rust_paths`], because the regex crate has no look-behind.
+static RUST_PATH: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?:::)?(?:[a-z_][a-z0-9_]*::)+[A-Z][A-Za-z0-9_]*").expect("valid regex"));
 
 /// The PHP twin's class name: capitalised segments joined by one or more backslashes, not
 /// preceded by an identifier or a backslash.
@@ -69,11 +69,40 @@ pub fn assert_no_class_names(value: &Value) {
 
 /// The type names inside `text`.
 fn names(text: &str) -> impl Iterator<Item = &str> {
-    RUST_PATH
-        .captures_iter(text)
-        .chain(PHP_CLASS.captures_iter(text))
-        .filter_map(|captures| captures.get(1))
-        .map(|name| name.as_str())
+    rust_paths(text).into_iter().chain(
+        PHP_CLASS
+            .captures_iter(text)
+            .filter_map(|captures| captures.get(1))
+            .map(|name| name.as_str()),
+    )
+}
+
+/// The Rust paths in `text`. A match glued to an identifier (`xapp::User`) or continuing a longer
+/// path (`Foo::bar::Baz`, after `Foo::`) is not one; one after a single `:` (`type:app::User`), or
+/// starting with `::` (`::app::User`), is.
+fn rust_paths(text: &str) -> Vec<&str> {
+    let is_ident = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'_';
+    let bytes = text.as_bytes();
+    let mut found = Vec::new();
+    let mut from = 0;
+    while let Some(path) = RUST_PATH.find_at(text, from) {
+        let before = &bytes[..path.start()];
+        let glued = match before {
+            [.., previous] if is_ident(*previous) => true,
+            [.., b':', b':'] => {
+                path.as_str().starts_with("::") || before.len() < 3 || is_ident(before[before.len() - 3])
+            }
+            _ => false,
+        };
+        if glued {
+            // Try again one byte in: the path may still start later in this match.
+            from = path.start() + text[path.start()..].chars().next().map_or(1, char::len_utf8);
+        } else {
+            found.push(path.as_str());
+            from = path.end();
+        }
+    }
+    found
 }
 
 /// How many values (not containers) `value` holds. A bare top-level `null` is none, a `null`

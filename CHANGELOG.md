@@ -30,6 +30,7 @@ All notable changes to `testing-for-rust-laravel` are documented in this file. T
   members' runtime trees count.
 - `deps`: an own crate anywhere under the workspace's parent folder passed; it must be `../<crate>` (or
   `../<crate>/macros`).
+- `json`: a Rust path glued to a colon (`type:app::models::User`) or with a leading `::` wasn't caught.
 
 ## 0.1.0 - Unreleased
 
