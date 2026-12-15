@@ -16,6 +16,20 @@ All notable changes to `testing-for-rust-laravel` are documented in this file. T
 
 - `schema::dump` and `schema::assert_matches_golden` return an error outside a running application
   instead of panicking.
+- `deps`: a crate of laravel-rust's tree passed from any source; a git or path copy (`serde_json = { path = .. }`)
+  fails now, reported as `name (<source>)`. An own crate is checked at the exact node's source.
+- `deps`: any crate with our suffix counted as ours; its `repository` must now be the org's repo
+  (`https://github.com/roundly-consulting/<crate>`, the main crate's for `-macros`).
+- `deps`: laravel-rust's tree was resolved once in a shared temp folder and its lock reused forever, so a newer
+  crate in the package's lock made its new dependencies look foreign. The scratch crate now lives under the
+  package's target folder, re-seeded from the package's `Cargo.lock` whenever it changes, and never writes
+  through a symlink.
+- `deps`: `[features] default = ["laravel-rust/default"]` (also via other features or a renamed dependency) turned
+  the defaults back on unnoticed. It counts as default features now.
+- `deps`: a `laravel-rust` version only a dev-dependency brings widened the allowed tree. Only the versions in the
+  members' runtime trees count.
+- `deps`: an own crate anywhere under the workspace's parent folder passed; it must be `../<crate>` (or
+  `../<crate>/macros`).
 
 ## 0.1.0 - Unreleased
 

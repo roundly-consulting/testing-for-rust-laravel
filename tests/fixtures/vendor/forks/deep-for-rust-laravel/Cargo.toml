@@ -1,0 +1,6 @@
+[package]
+name = "deep-for-rust-laravel"
+version = "0.0.0"
+edition = "2024"
+publish = false
+repository = "https://github.com/roundly-consulting/deep-for-rust-laravel"

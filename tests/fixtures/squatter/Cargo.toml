@@ -1,0 +1,10 @@
+[package]
+name = "squatter"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# The suffix alone doesn't make a crate ours: its repository must be the org's.
+[dependencies]
+laravel-rust = { version = "0.2", default-features = false }
+stranger-for-rust-laravel = { path = "../stranger-for-rust-laravel" }

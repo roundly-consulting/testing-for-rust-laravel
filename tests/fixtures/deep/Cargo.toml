@@ -1,0 +1,10 @@
+[package]
+name = "deep"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# An own crate deeper under the workspace's parent folder is not a sibling (`../<crate>`).
+[dependencies]
+laravel-rust = { version = "0.2", default-features = false }
+deep-for-rust-laravel = { path = "../vendor/forks/deep-for-rust-laravel" }

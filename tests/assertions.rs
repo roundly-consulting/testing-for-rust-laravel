@@ -300,3 +300,32 @@ fn b14_lines_keep_every_key_and_the_reference_locale_is_checked_too() {
 fn b14_a_bad_line_fails_the_assertion() {
     lang::assert_locales_match(&fixture("lang-types"), &["en", "sk"]);
 }
+
+#[test]
+fn cr1_a_non_own_crate_must_come_from_crates_io() {
+    let report = deps::check(&fixture("vendored"), &[]);
+    assert_eq!(report.disallowed.len(), 1, "{:?}", report.disallowed);
+    assert!(
+        report.disallowed[0].starts_with("serde_json (") && report.disallowed[0].contains("vendor"),
+        "{:?}",
+        report.disallowed
+    );
+}
+
+#[test]
+fn cr2_an_own_suffixed_crate_needs_the_org_repository() {
+    let report = deps::check(&fixture("squatter"), &[]);
+    assert_eq!(report.disallowed, vec!["stranger-for-rust-laravel"]);
+}
+
+#[test]
+fn cr5_default_features_turned_on_through_a_feature_are_caught() {
+    let report = deps::check(&fixture("default-via-feature"), &[]);
+    assert!(report.laravel_default_features);
+}
+
+#[test]
+fn cr7_an_own_crate_must_sit_right_next_to_the_workspace() {
+    let report = deps::check(&fixture("deep"), &[]);
+    assert_eq!(report.disallowed, vec!["deep-for-rust-laravel"]);
+}

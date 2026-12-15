@@ -1,0 +1,10 @@
+[package]
+name = "vendored"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# `serde_json` is in laravel-rust's tree, but this copy comes from a path, not crates.io.
+[dependencies]
+laravel-rust = { version = "0.2", default-features = false }
+serde_json = { path = "../vendor/serde_json" }

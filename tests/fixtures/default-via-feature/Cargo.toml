@@ -1,0 +1,14 @@
+[package]
+name = "default-via-feature"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Default features off on the dependency, back on through the package's own `default` feature,
+# under a renamed dependency and one feature of indirection.
+[dependencies]
+laravel = { package = "laravel-rust", version = "0.2", default-features = false }
+
+[features]
+default = ["full"]
+full = ["laravel/default"]
