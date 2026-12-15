@@ -361,3 +361,13 @@ fn cr10_a_stricter_lint_level_passes() {
         vec!["[lints.clippy] is missing `print_stdout = \"deny\"`"]
     );
 }
+
+#[test]
+fn cr11_an_aliased_action_is_reached() {
+    assert_eq!(api::unreached(&fixture("api-aliases")), vec!["PinComment"]);
+}
+
+#[test]
+fn cr12_actions_are_read_as_tokens() {
+    assert_eq!(api::actions(&fixture("api-tokens")), vec!["Nested", "OneLine", "Real"]);
+}

@@ -34,6 +34,9 @@ All notable changes to `testing-for-rust-laravel` are documented in this file. T
 - `manifest`: only explicit `[workspace] members` and a trailing `/*` glob were checked, and other globs panicked.
   Members now come from `cargo metadata` (globs, `exclude`, implicit path members).
 - `manifest`: a stricter lint level (`missing_docs = "deny"`, `dbg_macro = "forbid"`) was reported as missing.
+- `api`: an action imported `as` another name and called by it counted as unreached.
+- `api`: actions were found by a regex: a `pub struct` in a comment or a `#[cfg(test)]` module counted, and
+  `#[derive(Debug)] pub struct X;` on one line was missed. Action files are read as tokens now.
 
 ## 0.1.0 - Unreleased
 
