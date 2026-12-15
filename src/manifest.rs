@@ -8,10 +8,15 @@
 //! (`dbg_macro = { level = "deny", priority = 1 }`) is read like the short form. A member that
 //! inherits its lints or package keys (`[lints] workspace = true`, `version.workspace = true`)
 //! is checked against its workspace root's `[workspace.lints]` and `[workspace.package]`.
-//! Checking a workspace root checks every member listed in `[workspace] members` too.
+//! Checking a workspace root checks every member too, as `cargo metadata` lists them (globs,
+//! `exclude` and path dependencies inside the workspace included).
+//!
+//! A lint may be stricter than required: `missing_docs = "deny"` meets `missing_docs = "warn"`
+//! (`allow` < `warn` < `deny` < `forbid`).
 
 use std::cell::OnceCell;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 use toml::{Table, Value};
 
@@ -47,26 +52,20 @@ pub const REQUIRED_PACKAGE_KEYS: &[&str] = &[
 ///
 /// # Panics
 ///
-/// Panics when a manifest can't be read or isn't valid TOML.
+/// Panics when a manifest can't be read or isn't valid TOML, or (for a workspace root) when
+/// `cargo metadata` can't list the members.
 pub fn problems(manifest_dir: &str) -> Vec<String> {
     let dir = Path::new(manifest_dir);
     let manifest = read(dir);
     let mut problems = package_problems(dir, &manifest);
 
-    let members = manifest
-        .get("workspace")
-        .and_then(|workspace| workspace.get("members"))
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str);
-    for member in members {
-        for member_dir in expand_member(dir, member) {
+    if manifest.contains_key("workspace") {
+        for member_dir in workspace_members(dir) {
             if same_dir(&member_dir, dir) {
                 continue;
             }
             let label = member_dir
-                .strip_prefix(dir)
+                .strip_prefix(canonical(dir))
                 .map_or_else(|_| member_dir.display().to_string(), |path| path.display().to_string());
             let member_manifest = read(&member_dir);
             problems.extend(
@@ -118,7 +117,7 @@ fn package_problems(dir: &Path, manifest: &Table) -> Vec<String> {
         let (lint, level) = line.split_once(" = ").unwrap_or((line, ""));
         let level = level.trim_matches('"');
         let found = lookup(lints_root, &format!("{path}.{lint}"));
-        if lint_level(found) != Some(level) {
+        if lint_level(found).and_then(strictness) < strictness(level) {
             problems.push(format!("[{path}] is missing `{line}`"));
         }
     }
@@ -163,6 +162,14 @@ fn lint_level(value: Option<&Value>) -> Option<&str> {
     }
 }
 
+/// How strict a lint level is: `allow` < `warn` < `deny` < `forbid`.
+fn strictness(level: &str) -> Option<u8> {
+    ["allow", "warn", "deny", "forbid"]
+        .iter()
+        .position(|known| *known == level)
+        .and_then(|position| u8::try_from(position).ok())
+}
+
 fn lookup<'a>(table: &'a Table, dotted: &str) -> Option<&'a Value> {
     let mut parts = dotted.split('.');
     let mut value = table.get(parts.next()?)?;
@@ -182,20 +189,43 @@ fn workspace_root(dir: &Path) -> Table {
         .unwrap_or_default()
 }
 
-/// A `members` entry as folders: a plain path, or a path whose last segment is `*`.
-fn expand_member(root: &Path, member: &str) -> Vec<PathBuf> {
-    let Some(parent) = member.strip_suffix("/*") else {
-        return vec![root.join(member)];
-    };
-    let mut dirs: Vec<PathBuf> = std::fs::read_dir(root.join(parent))
+/// The folders of every workspace member, sorted, as `cargo metadata` resolves them.
+fn workspace_members(dir: &Path) -> Vec<PathBuf> {
+    let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_owned());
+    let output = Command::new(cargo)
+        .args(["metadata", "--format-version", "1", "--no-deps", "--manifest-path"])
+        .arg(dir.join("Cargo.toml"))
+        .output()
+        .unwrap_or_else(|error| panic!("`cargo metadata` couldn't run: {error}"));
+    assert!(
+        output.status.success(),
+        "`cargo metadata` failed in {}: {}",
+        dir.display(),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let metadata: serde_json::Value = serde_json::from_slice(&output.stdout)
+        .unwrap_or_else(|error| panic!("`cargo metadata` output isn't JSON: {error}"));
+
+    let ids: Vec<&str> = metadata["workspace_members"]
+        .as_array()
         .into_iter()
         .flatten()
+        .filter_map(serde_json::Value::as_str)
+        .collect();
+    let mut dirs: Vec<PathBuf> = metadata["packages"]
+        .as_array()
+        .into_iter()
         .flatten()
-        .map(|entry| entry.path())
-        .filter(|path| path.join("Cargo.toml").is_file())
+        .filter(|package| package["id"].as_str().is_some_and(|id| ids.contains(&id)))
+        .filter_map(|package| package["manifest_path"].as_str())
+        .filter_map(|manifest| Path::new(manifest).parent().map(canonical))
         .collect();
     dirs.sort();
     dirs
+}
+
+fn canonical(path: &Path) -> PathBuf {
+    path.canonicalize().unwrap_or_else(|_| path.to_path_buf())
 }
 
 fn read(dir: &Path) -> Table {

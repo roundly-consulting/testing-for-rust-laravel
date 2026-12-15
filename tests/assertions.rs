@@ -342,3 +342,22 @@ fn cr8_a_path_glued_to_a_colon_leaks() {
     // A segment of a longer path that starts with a capital isn't a path of its own.
     assert_eq!(json::leaks(&json!({"x": "Vec::new::Thing"})), Vec::new());
 }
+
+#[test]
+fn cr9_workspace_members_come_from_cargo() {
+    assert_eq!(
+        manifest::problems(&fixture("glob-members")),
+        vec![
+            "crates/implicit: [package] is missing `keywords`",
+            "crates/one-macros: [package] is missing `keywords`",
+        ]
+    );
+}
+
+#[test]
+fn cr10_a_stricter_lint_level_passes() {
+    assert_eq!(
+        manifest::problems(&fixture("stricter-lints")),
+        vec!["[lints.clippy] is missing `print_stdout = \"deny\"`"]
+    );
+}

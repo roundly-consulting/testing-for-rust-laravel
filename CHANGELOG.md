@@ -31,6 +31,9 @@ All notable changes to `testing-for-rust-laravel` are documented in this file. T
 - `deps`: an own crate anywhere under the workspace's parent folder passed; it must be `../<crate>` (or
   `../<crate>/macros`).
 - `json`: a Rust path glued to a colon (`type:app::models::User`) or with a leading `::` wasn't caught.
+- `manifest`: only explicit `[workspace] members` and a trailing `/*` glob were checked, and other globs panicked.
+  Members now come from `cargo metadata` (globs, `exclude`, implicit path members).
+- `manifest`: a stricter lint level (`missing_docs = "deny"`, `dbg_macro = "forbid"`) was reported as missing.
 
 ## 0.1.0 - Unreleased
 

@@ -1,0 +1,17 @@
+[package]
+name = "glob-members-for-rust-laravel-macros"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish = false
+description = "A member without keywords."
+homepage = "https://roundly-consulting.com/open-source/docs/glob-members-for-rust-laravel"
+documentation = "https://docs.rs/glob-members-for-rust-laravel-macros"
+readme = "../../README.md"
+categories = ["web-programming"]
+
+[lints]
+workspace = true
