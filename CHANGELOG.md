@@ -4,7 +4,7 @@ All notable changes to `testing-for-rust-laravel` are documented in this file. T
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.1.0 - 2026-12-16
 
 ### Changed
 
@@ -41,8 +41,6 @@ All notable changes to `testing-for-rust-laravel` are documented in this file. T
 - `api`: an action imported `as` another name and called by it counted as unreached.
 - `api`: actions were found by a regex: a `pub struct` in a comment or a `#[cfg(test)]` module counted, and
   `#[derive(Debug)] pub struct X;` on one line was missed. Action files are read as tokens now.
-
-## 0.1.0 - Unreleased
 
 ### Added
 
