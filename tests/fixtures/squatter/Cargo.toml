@@ -6,5 +6,5 @@ publish = false
 
 # The suffix alone doesn't make a crate ours: its repository must be the org's.
 [dependencies]
-laravel-rust = { version = "0.2", default-features = false }
+laravel-rust = { version = "0.3", default-features = false }
 stranger-for-rust-laravel = { path = "../stranger-for-rust-laravel" }

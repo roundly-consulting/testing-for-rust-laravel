@@ -5,7 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
-laravel-rust = { version = "0.2" }
+laravel-rust = { version = "0.3" }
 serde_json = "1"
 leftpad = { path = "../leftpad" }
 ok-for-rust-laravel = { path = "../ok-for-rust-laravel" }

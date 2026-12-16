@@ -6,6 +6,10 @@ All notable changes to `testing-for-rust-laravel` are documented in this file. T
 
 ## Unreleased
 
+### Changed
+
+- Builds on Laravel Rust 0.3 (`laravel-rust = "0.3"`); the `schema` dump reads 0.3's unified `laravel::db` API.
+
 ### Added
 
 - CI runs the doctests (`cargo test --doc`), which `llvm-cov` skips.
@@ -42,7 +46,7 @@ All notable changes to `testing-for-rust-laravel` are documented in this file. T
 
 ### Added
 
-- First release: the Rust twin of [`testing-for-laravel`](https://github.com/roundly-consulting/testing-for-laravel) for Laravel Rust 0.2.
+- First release: the Rust twin of [`testing-for-laravel`](https://github.com/roundly-consulting/testing-for-laravel) for Laravel Rust 0.3.
 - `deps`: checks every workspace member's whole runtime closure (normal edges, all features,
   every target) against laravel-rust's tree with all its features, version-aware (semver
   compatible), so dev-dependency features can't widen it; own-suffixed crates pass only from

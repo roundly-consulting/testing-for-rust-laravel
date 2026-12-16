@@ -17,7 +17,7 @@ include = ["src/**", "Cargo.toml", "README.md", "LICENSE.md", "CHANGELOG.md"]
 # Dev-only package: hosts and packages add it under [dev-dependencies] only, so it carries no
 # runtime weight. Everything below is test machinery or already in laravel-rust's own tree.
 [dependencies]
-laravel-rust = { version = "0.2", default-features = false }
+laravel-rust = { version = "0.3", default-features = false }
 serde_json = "1"
 regex = "1"
 

@@ -6,5 +6,5 @@ publish = false
 
 # An own-suffixed crate outside this workspace's parent folder is not one of our siblings.
 [dependencies]
-laravel-rust = { version = "0.2", default-features = false }
+laravel-rust = { version = "0.3", default-features = false }
 far-for-rust-laravel = { path = "../../far-for-rust-laravel" }
