@@ -6,5 +6,5 @@ publish = false
 
 # `serde_json` is in laravel-rust's tree, but this copy comes from a path, not crates.io.
 [dependencies]
-laravel-rust = { version = "0.3", default-features = false }
+laravel-rust = { version = "0.4", default-features = false }
 serde_json = { path = "../vendor/serde_json" }

@@ -7,7 +7,7 @@ publish = false
 # Default features off on the dependency, back on through the package's own `default` feature,
 # under a renamed dependency and one feature of indirection.
 [dependencies]
-laravel = { package = "laravel-rust", version = "0.3", default-features = false }
+laravel = { package = "laravel-rust", version = "0.4", default-features = false }
 
 [features]
 default = ["full"]

@@ -1,6 +1,6 @@
 [package]
 name = "testing-for-rust-laravel"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.99"
 description = "Test helpers for Laravel Rust packages: a package test app, runtime dependency policy, golden fixtures, en/sk translation parity, no class names over the wire, and API reach checks."
@@ -17,7 +17,7 @@ include = ["src/**", "Cargo.toml", "README.md", "LICENSE.md", "CHANGELOG.md"]
 # Dev-only package: hosts and packages add it under [dev-dependencies] only, so it carries no
 # runtime weight. Everything below is test machinery or already in laravel-rust's own tree.
 [dependencies]
-laravel-rust = { version = "0.3", default-features = false }
+laravel-rust = { version = "0.4", default-features = false }
 proc-macro2 = { version = "1", default-features = false }
 regex = "1"
 serde_json = "1"
@@ -30,7 +30,7 @@ toml = { version = "1", default-features = false, features = ["std", "parse", "s
 schema = ["laravel-rust/database-sqlite"]
 
 [dev-dependencies]
-laravel-rust = { version = "0.3", default-features = false, features = ["database-sqlite"] }
+laravel-rust = { version = "0.4", default-features = false, features = ["database-sqlite"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 
 [lints.rust]

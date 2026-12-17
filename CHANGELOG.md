@@ -4,6 +4,13 @@ All notable changes to `testing-for-rust-laravel` are documented in this file. T
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Changed
+
+- Builds on Laravel Rust 0.4 (`laravel-rust = "0.4"`). The `deps` policy check resolves laravel-rust 0.4's
+  tree, so crates that 0.4 dropped from it are no longer allowed, and crates it added are.
+
 ## 0.1.0 - 2026-12-16
 
 ### Changed

@@ -6,5 +6,5 @@ publish = false
 
 # An own crate deeper under the workspace's parent folder is not a sibling (`../<crate>`).
 [dependencies]
-laravel-rust = { version = "0.3", default-features = false }
+laravel-rust = { version = "0.4", default-features = false }
 deep-for-rust-laravel = { path = "../vendor/forks/deep-for-rust-laravel" }

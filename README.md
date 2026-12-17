@@ -26,7 +26,7 @@ names over the wire, and a check that your manager reaches every action.
 
 ## Installation
 
-Requires Rust 1.99 and Laravel Rust 0.3.
+Requires Rust 1.99 and Laravel Rust 0.4.
 
 Add it as a dev-dependency only: it's test machinery and never reaches an application.
 
